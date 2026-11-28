@@ -248,6 +248,19 @@ if [ -f "$TEST_CONTAINER" ]; then
     # NEGSTEER_SINGLE_RUN_DIR is how test_engine_single_run.py is pointed elsewhere.
     SINGLE_RUN_ASSERT_DIR="$SINGLE_RUN_DIR"
     TESTS="${REPO_DIR}/tests/characterization/test_engine_single_run.py"
+
+    # The reversion assertions, when this run actually reached reversion.
+    # Gated on contaminated.json rather than on the config, because reaching
+    # the chain is a property of what the run produced: build-contaminated
+    # writes that file only once a candidate has passed the ra_eff gate.
+    #
+    # Without this the module would be a test nothing executes, which is the
+    # failure mode this tier exists to avoid.
+    if [ -f "${RUN_DIR}/cycle_0/contaminated.json" ]; then
+        TESTS="$TESTS ${REPO_DIR}/tests/characterization/test_reversion_run.py"
+        echo "This run reached reversion; including the reversion assertions."
+    fi
+
     if [ -n "$VIA_CLI" ]; then
         # run_cli/ sits where run/ normally does, so point the tests at a
         # directory whose "run" subdir IS run_cli. A symlink is cheaper than
@@ -263,6 +276,7 @@ if [ -f "$TEST_CONTAINER" ]; then
     # engine. The engine's own coverage comes from NEGSTEER_COVERAGE below.
     singularity exec --bind "$REPO_DIR" "$TEST_CONTAINER" \
         env NEGSTEER_SINGLE_RUN_DIR="$SINGLE_RUN_ASSERT_DIR" \
+            NEGSTEER_REVERSION_RUN_DIR="$SINGLE_RUN_DIR" \
         python -m pytest -o addopts="" $TESTS -m check_test_run -ra --no-header
     PYTEST_RC=$?
 
