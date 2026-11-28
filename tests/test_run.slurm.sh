@@ -32,6 +32,8 @@
 #   ./scripts/submit.sh test-run
 #   ./scripts/submit.sh test-run --keep     # keep a previous run
 #   ./scripts/submit.sh test-run --via-cli  # through `negsteer run`
+#   ./scripts/submit.sh test-run --config tests/test_run_reversion/config.yml
+#                                           # the reversion chain, see below
 #
 # --via-cli runs the SAME config through the tool interface instead of the
 # shell orchestrator, into tests/test_run/run_cli/. Every steering knob is read
@@ -71,18 +73,33 @@ else
     REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 fi
 SINGLE_RUN_DIR="${REPO_DIR}/tests/test_run"
-CONFIG="${SINGLE_RUN_DIR}/config.yml"
 ENTRY="${REPO_DIR}/scripts/negative_steering.slurm.sh"
 
 KEEP=""
 VIA_CLI=""
-for arg in "$@"; do
-    case "$arg" in
+CONFIG_ARG=""
+while [ "$#" -gt 0 ]; do
+    case "$1" in
         --keep)    KEEP=1 ;;
         --via-cli) VIA_CLI=1 ;;
-        *) echo "unknown arg: $arg" >&2; exit 2 ;;
+        # A different config, so a second tree can drive a path this one
+        # cannot reach. tests/test_run_reversion/config.yml is the reason it
+        # exists. The config's own directory becomes the run root, because the
+        # inputs/ and run/ this script manages live beside the config.
+        --config)  shift; CONFIG_ARG="${1:-}" ;;
+        --config=*) CONFIG_ARG="${1#--config=}" ;;
+        *) echo "unknown arg: $1" >&2; exit 2 ;;
     esac
+    shift
 done
+
+if [ -n "$CONFIG_ARG" ]; then
+    [ -f "$CONFIG_ARG" ] || { echo "ERROR: no config at $CONFIG_ARG" >&2; exit 2; }
+    SINGLE_RUN_DIR="$(cd "$(dirname "$CONFIG_ARG")" && pwd)"
+    CONFIG="${SINGLE_RUN_DIR}/$(basename "$CONFIG_ARG")"
+else
+    CONFIG="${SINGLE_RUN_DIR}/config.yml"
+fi
 
 for f in "$CONFIG" "$ENTRY"; do
     [ -f "$f" ] || {

@@ -7,7 +7,6 @@ Two images, because one runs the engine and one tests it.
 | `Dockerfile` | runtime | Boltz-2 2.2.1, torch 2.6.0+cu124, the CUDA 12.8 stack, the Boltz weights, and the engine |
 | `Dockerfile.test` | test | Python 3.11, numpy, gemmi, biopython, PyYAML, pytest. No torch, no CUDA, no Boltz |
 | `negsteer.def` | runtime | Apptainer definition that bootstraps the published Docker image. This is how the cluster image is built |
-| `boltz2_negsteer.def` | runtime | The Apptainer definition the runtime `Dockerfile` was ported from. See below |
 
 ## Building
 
@@ -74,14 +73,17 @@ If one is ever needed, the RHEL form differs from the Debian form in that def:
 drop the PEM in `/etc/pki/ca-trust/source/anchors/` and run `update-ca-trust`,
 rather than `/usr/local/share/ca-certificates/` and `update-ca-certificates`.
 
-## boltz2_negsteer.def
+## What the Dockerfile was ported from
 
-This is the Apptainer definition that built the image every committed number
-came from, and `Dockerfile` is a port of it. It is kept until the Docker build
-is verified on the software node, so there is a known-good fallback, and should
-be deleted once that is done rather than maintained in parallel.
+`containers/boltz2_negsteer.def` was the Apptainer definition that built the
+image every committed number came from, and `Dockerfile` is a port of it. It
+was deleted on 2026-11-28, once the Docker build was verified on the software
+node and five cluster jobs had run on the image built from `negsteer.def`.
+Keeping it after that meant maintaining two definitions of the same image.
+`git show 11b9f01:containers/boltz2_negsteer.def` recovers it.
 
-Two things the port changes deliberately:
+What the port changed, recorded here because it is the provenance of the
+committed numbers:
 
 - The base image. `nvidia/cuda:12.8.1-base-rockylinux9` is the same RHEL 9
   family as the def's AlmaLinux 9 and ships `cuda.repo` already configured,

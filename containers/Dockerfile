@@ -7,8 +7,10 @@
 # Build from the REPOSITORY ROOT, not from containers/, because the engine is
 # copied in from bin/, negsteer/ and pyproject.toml.
 #
-# This is a port of containers/boltz2_negsteer.def, which is the file that
-# built the image every committed number came from. Every pin and every
+# This is a port of the Apptainer definition that built the image every
+# committed number came from, containers/boltz2_negsteer.def, which was
+# deleted once this build was verified. `git show 11b9f01:containers/boltz2_negsteer.def`
+# recovers it, and containers/README.md records what the port changed. Every pin and every
 # ordering decision below is that file's, and the comments explaining why are
 # kept rather than summarised. Two things are deliberately different:
 #
@@ -231,8 +233,8 @@ RUN pip install -c /opt/build_scratch/constraints.txt nvidia-ml-py \
 # extracted directory. An image with mols/ but no mols.tar therefore tries to
 # download the CCD on every prediction, and on a compute node that dies with
 # `OSError: [Errno 101] Network is unreachable` from inside boltz, which reads
-# like a network problem rather than a missing file. boltz2_negsteer.def
-# extracted the tar and left it in place, which is why it never saw this.
+# like a network problem rather than a missing file. The def this was ported
+# from extracted the tar and left it in place, which is why it never saw this.
 #
 # The `test -s` below turns that into a build failure rather than a run
 # failure, since the two files are 1.86 GB of apparent duplication and look
