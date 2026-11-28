@@ -84,3 +84,40 @@ def test_a_failing_comparison_cannot_be_masked(body):
     assert '[ "$PYTEST_RC" -eq 0 ] && PYTEST_RC=$CMP_RC' in body, (
         "the comparison's exit code is not folded into the script's, so a "
         "failing comparison would leave the job green")
+
+
+REVERSION = "test_reversion_run.py"
+
+
+@pytest.mark.logic
+def test_the_runner_runs_the_reversion_assertions(body):
+    """test_reversion_run.py asserts that the reversion chain executed. If the
+    runner does not invoke it, it is a module nothing runs, which is the
+    failure this tier exists to catch."""
+    assert REVERSION in body, (
+        "the runner no longer invokes the reversion assertions, so a run that "
+        "reached the reversion chain would assert nothing about it")
+
+
+@pytest.mark.logic
+def test_the_reversion_assertions_are_gated_on_the_run_not_the_config(body):
+    """Reaching reversion is a property of what the run produced, not of which
+    config was passed. build-contaminated writes contaminated.json only once a
+    candidate has cleared the ra_eff gate, so that file is the condition. A
+    config-name test would include the module on a run that skipped steering,
+    where every assertion in it would fail for the wrong reason."""
+    block = body[:body.index(REVERSION)]
+    gate = block[block.rindex("if ["):]
+    assert "contaminated.json" in gate, (
+        f"the reversion assertions are gated on {gate.splitlines()[0].strip()!r} "
+        "rather than on contaminated.json existing")
+
+
+@pytest.mark.logic
+def test_the_reversion_module_is_given_its_tree(body):
+    """It reads NEGSTEER_REVERSION_RUN_DIR, not NEGSTEER_SINGLE_RUN_DIR, and
+    it needs the real tree rather than the .cli_view shim, because it reads
+    cycle_0/ directly."""
+    assert 'NEGSTEER_REVERSION_RUN_DIR="$SINGLE_RUN_DIR"' in body, (
+        "the reversion assertions are not given SINGLE_RUN_DIR, so they would "
+        "fall back to the checkout and skip")

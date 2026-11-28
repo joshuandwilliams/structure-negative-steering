@@ -75,8 +75,7 @@
 # The Boltz image. On a cluster it is built with
 # `apptainer build negsteer.img containers/negsteer.def`, which bootstraps the
 # published Docker image that containers/Dockerfile defines.
-# containers/boltz2_negsteer.def is the superseded Apptainer definition, kept
-# as a fallback, and is not what builds this. A config that
+# A config that
 # leaves boltz_container null falls back to this, so one value covers every
 # such config. No default: a run without it stops and says so.
 #

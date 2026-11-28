@@ -1,0 +1,102 @@
+# =============================================================================
+# The reversion run. The only config here that reaches the reversion chain.
+# =============================================================================
+#   ./scripts/submit.sh test-run --config tests/test_run_reversion/config.yml
+#
+# WHY THIS EXISTS. tests/test_run/config.yml drives both entry points on real
+# hardware and never once executed build-contaminated, plan-reversions,
+# predict-reversion or harvest-reversions. Across four cluster runs it produced
+# zero reversion verdicts.
+#
+# The reason is a gate, not a bug. bin/reversion.py only contamination-checks
+# candidates whose steered pose is already under negsteer_rmsd_threshold:
+#
+#     "Only candidates whose steered prediction passes the ra_eff
+#      threshold.  The reversion pass asks whether a GOOD steered pose
+#      survives without the contaminating mutations.  On an already
+#      far-off pose it would instead ask whether Boltz happens to find
+#      the right pose on a fresh random seed."
+#
+# On 6G10 at 3 designs the steered poses land between 22.128 and 27.500 A,
+# measured from the run of 2026-11-28, so at the shipped 5 A threshold nothing
+# is ever checked and plan-reversions always writes an empty plan.
+#
+# All nine of those seeds ARE contaminated: every one carries at least one
+# contact on a mutated position. So the gate is the only thing in the way.
+#
+# WHY 23.0, AND WHY THE WINDOW IS NARROW. The threshold gates two different
+# things, and it has to land between them.
+#
+#   Above it, the COLD START short-circuits. The plan stage sets
+#   skip_steering when every cold-start seed is under the threshold, and on
+#   6G10 those seeds are 23.881, 23.689 and 24.187, measured from job
+#   25370914. A first attempt at 25.0 did exactly this: skip_steering came
+#   back true, no steering ran at all, and the run finished in 7m19s having
+#   tested nothing.
+#
+#   Below it, no STEERED design reaches the contamination check. The steered
+#   poses from the run of 2026-11-28 are 22.128, 23.125, 24.137, 26.135,
+#   26.210, 26.646, 26.975, 27.249 and 27.500.
+#
+# So the usable window is 22.128 < threshold <= 23.689, and 23.0 sits in it
+# with 0.87 A of margin below and 0.69 A above. The cold-start side is the one
+# worth protecting, because losing it tests nothing at all, which is why this
+# is not set nearer the top of the window.
+#
+# At 23.0 exactly one seed passes, design_01_s1 at 22.128, and eight are
+# skipped. That is enough: bin/reversion.py sets
+# majority_threshold = ceil(n_correctly_placed / 2) over the seeds that PASSED
+# the gate, not over the design's three seeds, so one passing contaminated seed
+# clears ceil(1/2) = 1 and queues a reversion.
+#
+# One run therefore exercises both branches of the ra_eff gate, contamination
+# being found, the majority gate triggering, a non-empty reversion plan, the
+# reversion fan-out doing real work, harvest-reversions assigning a verdict,
+# and the reverted_* columns being populated.
+#
+# THIS IS NOT A SCIENTIFIC SETTING. A 25 A threshold calls a badly wrong pose
+# passing. It is here to reach code that the correct threshold cannot reach on
+# this target, and nothing in negative-steering-analyses uses it. Everything
+# else is identical to tests/test_run/config.yml.
+#
+# The honest alternative is a target whose steering genuinely succeeds. There
+# isn't one in data/reference_complexes/, which holds 6G10 and 7QZD, and adding
+# one means committing another reference structure and spending the GPU time to
+# find a config that rescues it.
+# =============================================================================
+
+name: "6G10_reversion_run"
+
+# The tracked reference for 6G10, reused rather than duplicated.
+reference_pdb:   "../../data/reference_complexes/6G10.pdb"
+receptor_chain:  "A"          # the protein being steered
+effector_chain:  "B"          # what it should be steered AWAY from binding
+
+interface_mode:           "derive"
+interface_contact_cutoff: 5.0
+
+design_region: "none"
+
+# ── Steering knobs: the 6G10 benchmark values, except n_designs ──────────────
+negsteer_mode:                 "mild"
+negsteer_n_designs:            3     # benchmark uses 20
+negsteer_num_seeds:            3
+negsteer_max_mutations:        6
+negsteer_candidate_pool_size:  12
+negsteer_protected_set_source: "true_interface"
+negsteer_effector_template:    false
+negsteer_diffusion_samples:    5
+negsteer_recycling_steps:      3
+negsteer_seed:                 0
+negsteer_rmsd_threshold:       23.0   # see the header: the window is 22.128 < T <= 23.689
+negsteer_contact_cutoff:       5.0
+negsteer_no_kernels:           false
+negsteer_boltz_constraints:    false
+
+negsteer_postprocess_rmsd_threshold:  5.0
+negsteer_postprocess_metric_column:   "steered_ra_eff_vs_truth"
+negsteer_postprocess_contact_cutoff:  5.0
+
+# ── Runtime (HPC + GPU) ──────────────────────────────────────────────────────
+# Null on purpose. NEGSTEER_BOLTZ_IMG in site.conf is what this resolves to.
+boltz_container: null
