@@ -29,12 +29,32 @@ docker build -t negsteer:dev      -f containers/Dockerfile      .
 docker build -t negsteer-test:dev -f containers/Dockerfile.test .
 ```
 
-With a local Docker daemon, Apptainer converts either one without a registry:
+On Linux, with Apptainer and a local Docker daemon on the same machine,
+Apptainer converts either one without a registry:
 
 ```bash
 apptainer build negsteer.sif      docker-daemon://negsteer:dev
 apptainer build negsteer-test.sif docker-daemon://negsteer-test:dev
 ```
+
+On macOS that does not work, because Apptainer needs a Linux kernel and will
+not install. Build the image through Apptainer running inside a container, from
+a saved tarball rather than from the daemon. This is how
+`testing/negsteer-test.img` on the cluster share was produced, on 2026-11-28:
+
+```bash
+docker build --platform linux/amd64 -t negsteer-test:dev \
+    -f containers/Dockerfile.test .
+docker save negsteer-test:dev -o /tmp/negsteer-test.tar
+docker run --rm --privileged --platform linux/amd64 -v /tmp:/work \
+    quay.io/singularity/singularity:v3.11.4 \
+    build /work/negsteer-test.sif docker-archive:///work/negsteer-test.tar
+```
+
+`--platform linux/amd64` is required on an Apple-silicon Mac: without it the
+image is arm64 and will not run on the cluster. `--privileged` is what lets the
+build create a filesystem image. The result is 168 MB from a 471 MB Docker
+image, and it runs the whole `logic` tier.
 
 Then point the pipeline at it with `NEGSTEER_BOLTZ_IMG` in `site.conf`, and the
 `check_test_run` assertions at the test image with `NEGSTEER_TEST_CONTAINER`.

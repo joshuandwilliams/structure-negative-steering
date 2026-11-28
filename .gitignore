@@ -65,7 +65,16 @@ ENV/
 # ----- Workflow-check outputs. Same rule: the config is tracked, the run is not -----
 tests/test_run/run/
 tests/test_run/run_cli/
+# The prepare stage rewrites these on every run, and its header line records
+# the absolute path it was given, which differs per machine. Four of them were
+# tracked before this rule existed, so every cluster checkout showed two
+# permanently modified files and real dirt could hide among them. The runner
+# derives them when they are absent, so nothing needs them committed.
 tests/test_run/inputs/
+tests/test_run_reversion/inputs/
+tests/test_run_reversion/run/
+tests/test_run_reversion/*.out
+tests/test_run_reversion/*.err
 tests/test_run/*.out
 tests/test_run/*.err
 
