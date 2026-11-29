@@ -250,15 +250,31 @@ if [ -f "$TEST_CONTAINER" ]; then
     TESTS="${REPO_DIR}/tests/characterization/test_engine_single_run.py"
 
     # The reversion assertions, when this run actually reached reversion.
-    # Gated on contaminated.json rather than on the config, because reaching
-    # the chain is a property of what the run produced: build-contaminated
-    # writes that file only once a candidate has passed the ra_eff gate.
     #
-    # Without this the module would be a test nothing executes, which is the
-    # failure mode this tier exists to avoid.
-    if [ -f "${RUN_DIR}/cycle_0/contaminated.json" ]; then
+    # Gated on the CONTENTS of contaminated.json, not on its existence. An
+    # earlier version of this tested `[ -f ... ]` and the comment claimed
+    # build-contaminated writes the file only once a candidate passes the
+    # ra_eff gate. That is wrong: it is written on every run, carrying
+    # "n_checked": 0 when nothing passed. So the module was included on runs
+    # with no reversion at all and job 25372831 failed 8 assertions.
+    #
+    # Read with the test image's python, because the host has none. The
+    # reversion tree is whichever one this run produced, which for --via-cli
+    # is run_cli and is what SINGLE_RUN_ASSERT_DIR already points at.
+    if singularity exec --bind "$REPO_DIR" "$TEST_CONTAINER" python -c "
+import json, sys
+try:
+    d = json.load(open('${RUN_DIR}/cycle_0/contaminated.json'))
+except OSError:
+    sys.exit(1)
+sys.exit(0 if int(d.get('n_contaminated') or 0) >= 1 else 1)
+" 2>/dev/null; then
         TESTS="$TESTS ${REPO_DIR}/tests/characterization/test_reversion_run.py"
         echo "This run reached reversion; including the reversion assertions."
+    else
+        echo "This run did not reach reversion; skipping those assertions."
+        echo "  (expected at the shipped 5 A threshold — see"
+        echo "   tests/test_run_reversion/config.yml)"
     fi
 
     if [ -n "$VIA_CLI" ]; then
@@ -276,7 +292,7 @@ if [ -f "$TEST_CONTAINER" ]; then
     # engine. The engine's own coverage comes from NEGSTEER_COVERAGE below.
     singularity exec --bind "$REPO_DIR" "$TEST_CONTAINER" \
         env NEGSTEER_SINGLE_RUN_DIR="$SINGLE_RUN_ASSERT_DIR" \
-            NEGSTEER_REVERSION_RUN_DIR="$SINGLE_RUN_DIR" \
+            NEGSTEER_REVERSION_RUN_DIR="$SINGLE_RUN_ASSERT_DIR" \
         python -m pytest -o addopts="" $TESTS -m check_test_run -ra --no-header
     PYTEST_RC=$?
 
