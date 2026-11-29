@@ -37,6 +37,8 @@ import pytest
 # single_run.py says why they are not written here. It is a sibling module, and
 # pytest puts this directory on sys.path.
 from single_run import (
+    CFG,
+    CONFIG_PATH,
     DIFFUSION,
     N_DESIGNS,
     NUM_SEEDS,
@@ -52,6 +54,27 @@ needs_run = pytest.mark.skipif(
     not (RUN / "raw_per_seed_results.csv").is_file(),
     reason=f"no single-run test under {RUN}. "
            "Run: sbatch tests/test_run.slurm.sh")
+
+
+@pytest.mark.check_test_run
+@needs_run
+def test_the_config_behind_this_run_was_readable():
+    """Every expected value below is derived from the config, so a config that
+    did not parse makes each one 0 or "" and the assertions compare against
+    nothing while looking like a real failure.
+
+    That happened. The runner points --via-cli assertions at a `.cli_view`
+    directory of symlinks, and it linked `run` and `inputs` but not
+    `config.yml`, so job 25376313 reported "config asked for 0 seed(s)" and
+    "expected ''". This names the cause instead.
+    """
+    assert CFG, (
+        f"no config parsed from {CONFIG_PATH}. Every expectation in this "
+        f"module derives from it, so the failures below would be about the "
+        f"fixture rather than about the run.")
+    assert N_DESIGNS > 0, f"{CONFIG_PATH} gives no negsteer_n_designs"
+    assert NUM_SEEDS > 0, f"{CONFIG_PATH} gives no negsteer_num_seeds"
+    assert RUN_NAME, f"{CONFIG_PATH} gives no name"
 
 
 # ── the prepare stage ────────────────────────────────────────────────────────
@@ -143,7 +166,7 @@ def test_steering_mutations_avoid_the_protected_interface():
 @pytest.mark.check_test_run
 @needs_run
 def test_every_configured_design_and_seed_produced_a_row():
-    """The single-run config asks for 1 design x 1 seed, so that is what must appear.
+    """The config's design and seed counts are what must appear.
 
     The engine tolerates per-design failure, so a design that silently died
     leaves a shorter table rather than an error. Counting is the only check.

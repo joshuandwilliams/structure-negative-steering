@@ -61,6 +61,7 @@ def config() -> dict[str, str]:
     return cfg
 
 
+CONFIG_PATH = SINGLE_RUN / "config.yml"
 CFG = config()
 N_DESIGNS = int(CFG.get("negsteer_n_designs", 0) or 0)
 NUM_SEEDS = int(CFG.get("negsteer_num_seeds", 0) or 0)

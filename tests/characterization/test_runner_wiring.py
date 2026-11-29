@@ -130,3 +130,24 @@ def test_the_reversion_module_is_given_its_tree(body):
         "run_cli, which only the .cli_view shim presents as `run`. Given "
         "SINGLE_RUN_DIR they would assert on the orchestrator's tree instead, "
         "which is what happened in job 25372831.")
+
+
+@pytest.mark.logic
+def test_the_cli_view_shim_carries_the_config(body):
+    """single_run.py derives every expected value from <dir>/config.yml, so the
+    shim has to present one.
+
+    The shim linked `run` and `inputs` and not `config.yml`, so under --via-cli
+    the parser read nothing and the assertions compared against 0 seeds and an
+    empty run name. Job 25376313 failed two assertions that way. It stayed
+    hidden until NEGSTEER_TEST_CONTAINER was set, because until then nothing
+    ran this path.
+    """
+    shim = [ln for ln in body.splitlines() if ".cli_view/" in ln]
+    assert shim, "the .cli_view shim is gone; re-read this test before deleting it"
+    linked = {ln.rsplit("/", 1)[-1].strip().strip('"') for ln in shim}
+    for needed in ("run", "inputs", "config.yml"):
+        assert needed in linked, (
+            f"the .cli_view shim does not present {needed!r}. It links "
+            f"{sorted(linked)}. single_run.py reads config.yml from there and "
+            f"test_engine_single_run.py reads run/ and inputs/.")
