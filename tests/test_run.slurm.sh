@@ -285,6 +285,12 @@ sys.exit(0 if int(d.get('n_contaminated') or 0) >= 1 else 1)
         mkdir -p "${SINGLE_RUN_DIR}/.cli_view"
         ln -sfn "$RUN_DIR" "${SINGLE_RUN_DIR}/.cli_view/run"
         ln -sfn "${SINGLE_RUN_DIR}/inputs" "${SINGLE_RUN_DIR}/.cli_view/inputs"
+        # The config too. single_run.py reads <dir>/config.yml and derives every
+        # expected value from it, so without this it parsed nothing and the
+        # assertions compared against 0 seeds and an empty run name. Job
+        # 25376313 failed two assertions that way, and it stayed hidden until
+        # NEGSTEER_TEST_CONTAINER was set, because nothing ran this path before.
+        ln -sfn "$CONFIG" "${SINGLE_RUN_DIR}/.cli_view/config.yml"
         SINGLE_RUN_ASSERT_DIR="${SINGLE_RUN_DIR}/.cli_view"
     fi
     # addopts is cleared here on purpose. These tests only READ the run's
